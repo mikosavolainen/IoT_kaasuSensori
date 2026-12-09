@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OH3CYT IoT Kaasutuotteiden Säilytystilan Valvonta</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #121212;
+            color: #e0e0e0;
+            overflow-wrap: anywhere;
+        }
+
+        h1, h2, h3, .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        a {
+            color: #bb86fc;
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        header {
+            background-color: #1f1f1f;
+            padding: 1rem;
+            border-bottom: 1px solid #333;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1200px;
+            margin: 0 auto;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo a {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #e0e0e0;
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .nav-links {
+            list-style: none;
+            display: flex;
+            gap: 1rem;
+            margin: 0;
+            padding: 0;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .nav-links button, .nav-links a.nav-btn {
+            background: none;
+            border: 1px solid #333;
+            color: #e0e0e0;
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+        .nav-links button:hover, .nav-links a.nav-btn:hover, .nav-links button.active {
+            border-color: #bb86fc;
+            color: #bb86fc;
+            background-color: rgba(187, 134, 252, 0.05);
+        }
+
+        /* Main Content */
+        main {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .section-view {
+            display: none;
+        }
+
+        .section-view.active {
+            display: block;
+        }
+
+        .hero {
+            text-align: center;
+            padding: 4rem 1rem;
+            background-color: #1f1f1f;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            margin-bottom: 2rem;
+        }
+
+        .hero h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            color: #ffffff;
+        }
+
+        .hero p {
+            color: #b0b0b0;
+            font-size: 1.1rem;
+            max-width: 700px;
+            margin: 0 auto 1.5rem auto;
+        }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: #121212;
+            border: 1px solid #333;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            background-color: #03dac6;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #03dac6;
+            animation: pulse 2s infinite;
+        }
+
+        .status-badge.inactive {
+            border-color: #cf6679;
+            color: #ffb4ab;
+        }
+
+        .status-badge.inactive .status-dot {
+            background-color: #cf6679;
+            box-shadow: 0 0 8px #cf6679;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+
+        /* Grid Data & Cards */
+        .solar-data, .logbook-table-section {
+            margin-top: 2rem;
+            padding: 2rem 1.5rem;
+            background-color: #1f1f1f;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .solar-data h2, .logbook-table-section h2 {
+            font-size: 1.8rem;
+            color: #bb86fc;
+            border-bottom: 1px solid #333;
+            padding-bottom: 0.5rem;
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.5rem;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .data-item {
+            background-color: #121212;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid #333;
+            text-align: center;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .data-item:hover {
+            transform: translateY(-3px);
+            border-color: #bb86fc;
+        }
+
+        .data-item .label {
+            font-weight: bold;
+            color: #bb86fc;
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .data-value {
+            font-size: 1.8rem;
+            font-family: 'Orbitron', sans-serif;
+            color: #ffffff;
+        }
+
+        .data-unit {
+            font-size: 1rem;
+            color: #888;
+            margin-left: 0.2rem;
+        }
+
+        .gpio-tag {
+            display: inline-block;
+            background: #252525;
+            color: #03dac6;
+            font-size: 0.75rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            margin-top: 0.5rem;
+            font-family: monospace;
+        }
+
+        /* Forms & Config */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-weight: bold;
+            color: #bb86fc;
+            font-size: 0.9rem;
+        }
+
+        input {
+            padding: 0.8rem;
+            background-color: #121212;
+            border: 1px solid #333;
+            color: #e0e0e0;
+            border-radius: 5px;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #bb86fc;
+        }
+
+        button.primary-btn {
+            padding: 0.8rem 1.5rem;
+            background-color: #bb86fc;
+            color: #121212;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        button.primary-btn:hover {
+            background-color: #a06cd5;
+            box-shadow: 0 4px 12px rgba(187, 134, 252, 0.3);
+            transform: translateY(-2px);
+        }
+
+        button.secondary-btn {
+            padding: 0.5rem 1rem;
+            background-color: transparent;
+            color: #03dac6;
+            border: 1px solid #03dac6;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        button.secondary-btn:hover {
+            background-color: rgba(3, 218, 198, 0.12);
+        }
+
+        /* Charts Layout */
+        .charts-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .charts-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .chart-card {
+            background-color: #121212;
+            padding: 1.25rem;
+            border-radius: 8px;
+            border: 1px solid #333;
+            margin-top: 1.5rem;
+        }
+
+        .charts-grid-2 .chart-card,
+        .charts-grid-3 .chart-card {
+            margin-top: 0;
+        }
+
+        .chart-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+            border-bottom: 1px solid #262626;
+            padding-bottom: 0.5rem;
+        }
+
+        .chart-card-header h3 {
+            margin: 0;
+            font-size: 1rem;
+            color: #e0e0e0;
+        }
+
+        .chart-badge {
+            font-size: 0.75rem;
+            color: #03dac6;
+            background: #1f1f1f;
+            border: 1px solid #333;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        .chart-desc {
+            color: #9e9e9e;
+            font-size: 0.85rem;
+            margin: 0 0 1rem 0;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 320px;
+        }
+
+        .chart-container.gauge-box {
+            height: 210px;
+        }
+
+        /* Tables */
+        .table-container {
+            overflow-x: auto;
+            max-height: 450px;
+            border-radius: 6px;
+            border: 1px solid #333;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            text-align: left;
+        }
+
+        th {
+            position: sticky;
+            top: 0;
+            background-color: #252525;
+            color: #bb86fc;
+            z-index: 10;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 1rem;
+            border-bottom: 2px solid #bb86fc;
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid #333;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9rem;
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: #161616;
+        }
+
+        tbody tr:hover {
+            background-color: #222222;
+        }
+
+        /* UTC Clock */
+        #utc-clock {
+            font-size: 1.3rem;
+            font-family: 'Orbitron', sans-serif;
+            color: #03dac6;
+            background-color: #121212;
+            padding: 0.8rem 1.5rem;
+            border-radius: 6px;
+            border: 1px solid #333;
+            display: inline-block;
+            margin-top: 1rem;
+        }
+
+        /* Notifications box */
+        .notification-box {
+            background-color: #2c151b;
+            border: 1px solid #cf6679;
+            color: #ffb4ab;
+            padding: 1rem;
+            border-radius: 6px;
+            margin-bottom: 1.5rem;
+            display: none;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+        }
+
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background-color: #1f1f1f;
+            padding: 2.5rem;
+            border: 1px solid #333;
+            border-radius: 10px;
+            width: 100%;
+            max-width: 500px;
+            position: relative;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+        }
+
+        .close-button {
+            position: absolute;
+            top: 1rem;
+            right: 1.5rem;
+            color: #aaa;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            background: none;
+            border: none;
+        }
+
+        .close-button:hover {
+            color: #fff;
+        }
+
+        /* Footer */
+        footer {
+            background-color: #1f1f1f;
+            padding: 2rem 1rem;
+            text-align: center;
+            border-top: 1px solid #333;
+            margin-top: 3rem;
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            header nav {
+                justify-content: center;
+            }
+
+            .nav-links {
+                width: 100%;
+                justify-content: center;
+                gap: 0.5rem;
+            }
+
+            .nav-links li {
+                flex: 1 1 140px;
+            }
+
+            .nav-links button,
+            .nav-links a.nav-btn {
+                width: 100%;
+                min-height: 44px;
+                overflow-wrap: anywhere;
+            }
+
+            .charts-grid-2,
+            .charts-grid-3 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header & Navigation -->
+    <header>
+        <nav>
+            <div class="logo">
+                <a href="#koti" onclick="switchTab('koti')">OH3CYT IoT</a>
+            </div>
+            <ul class="nav-links">
+                <li><button class="active" onclick="switchTab('koti')" id="nav-koti">Koti</button></li>
+                <li><button onclick="switchTab('anturit')" id="nav-anturit">Anturivalvonta</button></li>
+                <li><button onclick="switchTab('lokikirja')" id="nav-lokikirja">Hälytyshistoria</button></li>
+                <li><button onclick="openSettingsModal()" id="nav-asetukset" style="border-color: #bb86fc; color: #bb86fc;">⚙️ Asetukset & API</button></li>
+            </ul>
+        </nav>
+    </header>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal">
+        <div class="modal-content">
+            <button class="close-button" onclick="closeSettingsModal()">&times;</button>
+            <h2 style="color: #bb86fc; margin-top: 0; border-bottom: 1px solid #333; padding-bottom: 0.5rem;">Backend API Asetukset</h2>
+            <p style="color: #b0b0b0; font-size: 0.9rem; margin-bottom: 1.5rem;">Määritä Apache + PHP taustajärjestelmän suojaamaton API-endpoint-osoite, josta telemetriatiedot haetaan.</p>
+            
+            <form id="settings-form" onsubmit="saveSettings(event)">
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label for="api-url-input">Backend API URL</label>
+                    <input type="url" id="api-url-input" placeholder="https://apiv2.oh3cyt.com/apiv2.php" required>
+                </div>
+                <button type="submit" class="primary-btn" style="width: 100%;">Tallenna ja Yhdistä</button>
+            </form>
+        </div>
+    </div>
+
+    <main>
+        <div id="notification-banner" class="notification-box"></div>
+
+        <!-- KOTI -->
+        <section id="koti" class="section-view active">
+            <div class="hero">
+                <div class="status-badge">
+                    <span class="status-dot" id="connection-status-dot"></span>
+                    <span id="connection-status-text">Odotetaan tietokantayhteyttä...</span>
+                </div>
+                <h1 id="hero-title">Kaasutuotteiden Säilytystilan Valvonta</h1>
+                <p id="hero-desc">Reaaliaikainen etävalvontajärjestelmä OH3CYT-aseman kaasupullojen ja kemikaalituotteiden säilytyspaikalle. Jos tiedot näyttävät N/A ja "Yhteys ei ole aktiivinen", uutta tietoa ei ole saatu 5 minuutin sisällä.</p>
+                <div id="utc-clock">UTC 00:00:00</div>
+            </div>
+
+            <div class="solar-data">
+                <h2 id="overview-heading">Tämänhetkiset Anturiarvot</h2>
+                <div class="data-grid">
+                    <div class="data-item">
+                        <span class="label" id="lbl-temp">Varaston Lämpötila</span>
+                        <span class="data-value" id="val-temp">--</span><span class="data-unit">°C</span>
+                        <div><span class="gpio-tag">GPIO 17 (DHT11)</span></div>
+                    </div>
+                    <div class="data-item">
+                        <span class="label" id="lbl-hum">Ilman Kosteus</span>
+                        <span class="data-value" id="val-hum">--</span><span class="data-unit">%</span>
+                        <div><span class="gpio-tag">GPIO 17 (DHT11)</span></div>
+                    </div>
+                    <div class="data-item">
+                        <span class="label" id="lbl-gas">Kaasusignaali (MQ-2)</span>
+                        <span class="data-value" id="val-gas">--</span><span class="data-unit">ADC</span>
+                        <div><span class="gpio-tag">GPIO 35 (MQ-2)</span></div>
+                    </div>
+                    <div class="data-item">
+                        <span class="label" id="lbl-status">Turvallisuustila</span>
+                        <span class="data-value" id="val-safety" style="font-size: 1.4rem; color: #03dac6;">NORMAALI</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ANTURIVALVONTA (USEAT CHART.JS ESITYSTAVAT) -->
+        <section id="anturit" class="section-view">
+            <div class="solar-data">
+                <h2>Mittausdata &amp; Chart.js-visualisoinnit</h2>
+                
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
+                    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                        <button class="primary-btn" onclick="fetchApiData()" style="padding: 0.5rem 1rem; font-size: 0.9rem;">Päivitä Tiedot Nyt</button>
+                        <button class="secondary-btn" onclick="loadDemoData()">Testaa demodatalla</button>
+                    </div>
+                    <p style="color: #b0b0b0; margin: 0;">Viimeisin mittaus: <strong id="latest-measurement-time" style="color: #03dac6;">--</strong></p>
+                </div>
+
+                <!-- 1. TAPA: Moniakselinen yhdistelmäkaavio -->
+                <div class="chart-card">
+                    <div class="chart-card-header">
+                        <h3>1. Yhdistetty moniakselinen aikasarja</h3>
+                        <span class="chart-badge">type: 'line' (2 Y-akselia)</span>
+                    </div>
+                    <p class="chart-desc">Vasen Y-akseli näyttää lämpötilan (°C) ja kosteuden (%), oikea Y-akseli kaasusignaalin (ADC), jotta suuret ADC-lukemat eivät litistä muita käyriä.</p>
+                    <div class="chart-container">
+                        <canvas id="chartCombined"></canvas>
+                    </div>
+                </div>
+
+                <!-- 2. TAPA: Viimeisimmät arvot mittareina (Half-Doughnut Gauges) -->
+                <div class="charts-grid-3" style="margin-top: 1.5rem;">
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>2a. Lämpötilamittari</h3>
+                            <span class="chart-badge">type: 'doughnut'</span>
+                        </div>
+                        <p class="chart-desc">Nykyhetki vs. asteikko 0–50 °C (raja 30 °C).</p>
+                        <div class="chart-container gauge-box">
+                            <canvas id="chartGaugeTemp"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>2b. Kosteusmittari</h3>
+                            <span class="chart-badge">type: 'doughnut'</span>
+                        </div>
+                        <p class="chart-desc">Nykyhetki vs. asteikko 0–100 % (raja 70 %).</p>
+                        <div class="chart-container gauge-box">
+                            <canvas id="chartGaugeHum"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>2c. Kaasumittari (MQ-2)</h3>
+                            <span class="chart-badge">type: 'doughnut'</span>
+                        </div>
+                        <p class="chart-desc">Nykyhetki vs. asteikko 0–4095 ADC (raja 1500).</p>
+                        <div class="chart-container gauge-box">
+                            <canvas id="chartGaugeGas"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. TAPA: Erilliset anturikohtaiset kaaviot (Line + Bar) -->
+                <div class="charts-grid-3" style="margin-top: 1.5rem;">
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>3a. Lämpötilaprofiili</h3>
+                            <span class="chart-badge">type: 'line' (Area)</span>
+                        </div>
+                        <p class="chart-desc">Yksittäinen lämpötilakäyrä omalla skaalallaan (°C).</p>
+                        <div class="chart-container">
+                            <canvas id="chartTempOnly"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>3b. Ilmankosteus pylväinä</h3>
+                            <span class="chart-badge">type: 'bar'</span>
+                        </div>
+                        <p class="chart-desc">Mittauspisteiden suhteellinen kosteus (0–100 %).</p>
+                        <div class="chart-container">
+                            <canvas id="chartHumOnly"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>3c. Kaasupiikit pylväinä</h3>
+                            <span class="chart-badge">type: 'bar' (värikoodattu)</span>
+                        </div>
+                        <p class="chart-desc">Väri muuttuu tason mukaan: normaali / kohonnut / hälytys.</p>
+                        <div class="chart-container">
+                            <canvas id="chartGasOnly"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4., 5. & 6. TAPA: Tutka, Tilajakauma ja Hajontakaavio -->
+                <div class="charts-grid-3" style="margin-top: 1.5rem;">
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>4. Raja-arvokuormitus</h3>
+                            <span class="chart-badge">type: 'radar'</span>
+                        </div>
+                        <p class="chart-desc">Nykyinen, keskiarvo ja huippu (% hälytysrajasta).</p>
+                        <div class="chart-container">
+                            <canvas id="chartRadar"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>5. Mittausten tilajakauma</h3>
+                            <span class="chart-badge">type: 'polarArea'</span>
+                        </div>
+                        <p class="chart-desc">Normaalien ja raja-arvot ylittäneiden mittausten suhde.</p>
+                        <div class="chart-container">
+                            <canvas id="chartStatusPolar"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3>6. Lämpötila vs. Kosteus</h3>
+                            <span class="chart-badge">type: 'scatter'</span>
+                        </div>
+                        <p class="chart-desc">Olosuhteiden korrelaatio; pisteen väri kuvaa kaasutasoa.</p>
+                        <div class="chart-container">
+                            <canvas id="chartScatter"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- HÄLYTYSHISTORIA -->
+        <section id="lokikirja" class="section-view">
+            <div class="logbook-table-section">
+                <h2>Hälytyshistoria (Vain ylittyneet raja-arvot)</h2>
+                <p style="color: #b0b0b0; margin-bottom: 1.5rem;">(lämpötila &gt; 30 °C, kosteus &gt; 70 % tai MQ-2:n ADC-raaka-arvo &gt; 1500).</p>
+                <div class="table-container">
+                    <table id="log-table">
+                        <thead>
+                            <tr>
+                                <th>Aikaleima (UTC)</th>
+                                <th>Lämpötila (°C)</th>
+                                <th>Kosteus (%)</th>
+                                <th>Kaasusignaali (ADC)</th>
+                                <th>Ilmoituksen tila</th>
+                            </tr>
+                        </thead>
+                        <tbody id="log-table-body">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>OH3CYT IoT Valvontajärjestelmä &bull; Copyright &copy; 2026</p>
+    </footer>
+
+    <script>
+        let config = {
+            apiUrl: localStorage.getItem('oh3cyt_api_url') || 'https://apiv2.oh3cyt.com/apiv2.php',
+            refreshInterval: 60000 // 60 seconds
+        };
+
+        const THRESHOLDS = {
+            temp: 30.0,
+            hum: 70.0,
+            gas: 1500
+        };
+
+        let charts = {
+            combined: null,
+            gaugeTemp: null,
+            gaugeHum: null,
+            gaugeGas: null,
+            tempOnly: null,
+            humOnly: null,
+            gasOnly: null,
+            radar: null,
+            statusPolar: null,
+            scatter: null
+        };
+
+        let cachedRecords = [];
+        const DATA_STALE_AFTER_MS = 5 * 60 * 1000;
+        let latestMeasurementTime = null;
+        let latestRecordFingerprint = null;
+        let latestRecordSeenAt = null;
+
+        // Kevyt Chart.js-lisäosa puolikaari-mittarien (Gauge) keskiarvon piirtämiseen
+        const gaugeCenterTextPlugin = {
+            id: 'gaugeCenterText',
+            afterDraw(chart) {
+                if (chart.config.type !== 'doughnut' || !chart.options.plugins.gaugeText) return;
+                const { valueText, subText, color } = chart.options.plugins.gaugeText;
+                const { ctx, chartArea: { left, right, top, bottom } } = chart;
+                const centerX = (left + right) / 2;
+                const centerY = bottom - 22;
+
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.fillStyle = color || '#ffffff';
+                ctx.font = 'bold 22px Orbitron, sans-serif';
+                ctx.fillText(valueText || '--', centerX, centerY);
+
+                if (subText) {
+                    ctx.fillStyle = '#888888';
+                    ctx.font = '12px Inter, sans-serif';
+                    ctx.fillText(subText, centerX, centerY + 18);
+                }
+                ctx.restore();
+            }
+        };
+        Chart.register(gaugeCenterTextPlugin);
+
+        function getMeasurementDate(record) {
+            const timestamp = record.created_at || record.timestamp || record.time;
+            if (!timestamp) return null;
+
+            const normalizedTimestamp = typeof timestamp === 'string'
+                ? timestamp.replace(' ', 'T')
+                : timestamp;
+            const parsed = new Date(normalizedTimestamp);
+            return Number.isNaN(parsed.getTime()) ? null : parsed;
+        }
+
+        function formatMeasurementDate(date) {
+            return date.toLocaleString('fi-FI', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+
+        function formatShortTime(date) {
+            return date.toLocaleTimeString('fi-FI', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function extractRecordMetrics(record) {
+            const tempRaw = record.temperature !== undefined ? record.temperature : record.field1;
+            const humRaw = record.humidity !== undefined ? record.humidity : record.field2;
+            const gasRaw = record.gas_value !== undefined ? record.gas_value : (record.gas !== undefined ? record.gas : record.field3);
+
+            return {
+                temp: tempRaw !== null && tempRaw !== undefined ? parseFloat(tempRaw) : null,
+                hum: humRaw !== null && humRaw !== undefined ? parseFloat(humRaw) : null,
+                gas: gasRaw !== null && gasRaw !== undefined ? parseFloat(gasRaw) : 0,
+                date: getMeasurementDate(record)
+            };
+        }
+
+        function setInactiveStatus() {
+            document.getElementById('connection-status-text').textContent = 'Yhteys ei ole aktiivinen';
+            document.querySelector('.status-badge').classList.add('inactive');
+            document.getElementById('val-temp').textContent = 'N/A';
+            document.getElementById('val-hum').textContent = 'N/A';
+            document.getElementById('val-gas').textContent = 'N/A';
+            const safetyEl = document.getElementById('val-safety');
+            safetyEl.textContent = 'N/A';
+            safetyEl.style.color = '#888';
+        }
+
+        function updateConnectionFreshness() {
+            const latestTimestamp = latestMeasurementTime ? latestMeasurementTime.getTime() : latestRecordSeenAt;
+            if (latestTimestamp === null || Date.now() - latestTimestamp > DATA_STALE_AFTER_MS) {
+                setInactiveStatus();
+                return false;
+            }
+
+            document.getElementById('connection-status-text').textContent = 'Yhteys aktiivinen';
+            document.querySelector('.status-badge').classList.remove('inactive');
+            return true;
+        }
+
+        // Tab Navigation
+        function switchTab(tabId) {
+            document.querySelectorAll('.section-view').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-links button').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            const btn = document.getElementById('nav-' + tabId);
+            if (btn) btn.classList.add('active');
+
+            if (tabId === 'anturit') {
+                if (!charts.combined) {
+                    initAllCharts();
+                }
+                if (cachedRecords.length > 0) {
+                    updateAllCharts(cachedRecords);
+                } else {
+                    fetchApiData();
+                }
+            }
+        }
+
+        // Modal Controls
+        function openSettingsModal() {
+            document.getElementById('api-url-input').value = config.apiUrl;
+            document.getElementById('settings-modal').classList.add('active');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.remove('active');
+        }
+
+        // UTC Clock
+        function updateClock() {
+            const now = new Date();
+            const utcString = now.toUTCString().split(' ')[4];
+            document.getElementById('utc-clock').textContent = 'UTC ' + utcString;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function createGaugeConfig(accentColor, unitLabel) {
+            return {
+                type: 'doughnut',
+                data: {
+                    labels: ['Arvo', 'Jäljellä'],
+                    datasets: [{
+                        data: [0, 100],
+                        backgroundColor: [accentColor, '#252525'],
+                        borderWidth: 0,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    rotation: -90,
+                    circumference: 180,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false },
+                        gaugeText: {
+                            valueText: '--',
+                            subText: unitLabel,
+                            color: accentColor
+                        }
+                    }
+                }
+            };
+        }
+
+        // Kaikkien Chart.js-kaavioiden alustus
+        function initAllCharts() {
+            const commonGrid = { color: '#262626' };
+            const commonTick = { color: '#888888' };
+
+            // 1. Moniakselinen yhdistelmäkaavio
+            charts.combined = new Chart(document.getElementById('chartCombined').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Lämpötila (°C)',
+                            borderColor: '#bb86fc',
+                            backgroundColor: 'rgba(187, 134, 252, 0.12)',
+                            data: [],
+                            yAxisID: 'y',
+                            tension: 0.3,
+                            fill: true
+                        },
+                        {
+                            label: 'Kosteus (%)',
+                            borderColor: '#03dac6',
+                            backgroundColor: 'rgba(3, 218, 198, 0.10)',
+                            data: [],
+                            yAxisID: 'y',
+                            tension: 0.3,
+                            fill: true
+                        },
+                        {
+                            label: 'Kaasu MQ-2 (ADC)',
+                            borderColor: '#cf6679',
+                            backgroundColor: 'rgba(207, 102, 121, 0.08)',
+                            borderDash: [6, 4],
+                            data: [],
+                            yAxisID: 'y1',
+                            tension: 0.25,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { labels: { color: '#e0e0e0' } }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#888', autoSkip: true, maxTicksLimit: 10 },
+                            grid: commonGrid
+                        },
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            title: { display: true, text: 'Lämpötila (°C) / Kosteus (%)', color: '#bb86fc' },
+                            ticks: commonTick,
+                            grid: commonGrid
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            title: { display: true, text: 'Kaasusignaali (ADC)', color: '#cf6679' },
+                            ticks: commonTick,
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+
+            // 2a-2c. Puolikaari-mittarit
+            charts.gaugeTemp = new Chart(
+                document.getElementById('chartGaugeTemp').getContext('2d'),
+                createGaugeConfig('#bb86fc', 'Raja 30 °C')
+            );
+            charts.gaugeHum = new Chart(
+                document.getElementById('chartGaugeHum').getContext('2d'),
+                createGaugeConfig('#03dac6', 'Raja 70 %')
+            );
+            charts.gaugeGas = new Chart(
+                document.getElementById('chartGaugeGas').getContext('2d'),
+                createGaugeConfig('#cf6679', 'Raja 1500 ADC')
+            );
+
+            // 3a. Pelkkä lämpötila (Line Area)
+            charts.tempOnly = new Chart(document.getElementById('chartTempOnly').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Lämpötila (°C)',
+                        borderColor: '#bb86fc',
+                        backgroundColor: 'rgba(187, 134, 252, 0.22)',
+                        data: [],
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#e0e0e0' } } },
+                    scales: {
+                        x: { ticks: { color: '#888', maxTicksLimit: 6 }, grid: commonGrid },
+                        y: { ticks: commonTick, grid: commonGrid }
+                    }
+                }
+            });
+
+            // 3b. Pelkkä kosteus (Bar)
+            charts.humOnly = new Chart(document.getElementById('chartHumOnly').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Kosteus (%)',
+                        backgroundColor: 'rgba(3, 218, 198, 0.65)',
+                        borderColor: '#03dac6',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        data: []
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#e0e0e0' } } },
+                    scales: {
+                        x: { ticks: { color: '#888', maxTicksLimit: 6 }, grid: commonGrid },
+                        y: { min: 0, max: 100, ticks: commonTick, grid: commonGrid }
+                    }
+                }
+            });
+
+            // 3c. Pelkkä kaasu (Värikoodattu Bar)
+            charts.gasOnly = new Chart(document.getElementById('chartGasOnly').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Kaasusignaali (ADC)',
+                        backgroundColor: [],
+                        borderRadius: 4,
+                        data: []
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#e0e0e0' } } },
+                    scales: {
+                        x: { ticks: { color: '#888', maxTicksLimit: 6 }, grid: commonGrid },
+                        y: { min: 0, ticks: commonTick, grid: commonGrid }
+                    }
+                }
+            });
+
+            // 4. Tutkakaavio (Radar)
+            charts.radar = new Chart(document.getElementById('chartRadar').getContext('2d'), {
+                type: 'radar',
+                data: {
+                    labels: ['Lämpötila (% rajasta)', 'Kosteus (% rajasta)', 'Kaasu MQ-2 (% rajasta)'],
+                    datasets: [
+                        {
+                            label: 'Nykyhetki',
+                            data: [0, 0, 0],
+                            borderColor: '#03dac6',
+                            backgroundColor: 'rgba(3, 218, 198, 0.22)',
+                            pointBackgroundColor: '#03dac6'
+                        },
+                        {
+                            label: 'Jakson keskiarvo',
+                            data: [0, 0, 0],
+                            borderColor: '#bb86fc',
+                            backgroundColor: 'rgba(187, 134, 252, 0.18)',
+                            pointBackgroundColor: '#bb86fc'
+                        },
+                        {
+                            label: 'Jakson huippu',
+                            data: [0, 0, 0],
+                            borderColor: '#cf6679',
+                            backgroundColor: 'rgba(207, 102, 121, 0.14)',
+                            pointBackgroundColor: '#cf6679'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#e0e0e0', boxWidth: 12 } } },
+                    scales: {
+                        r: {
+                            min: 0,
+                            suggestedMax: 100,
+                            angleLines: { color: '#333' },
+                            grid: { color: '#333' },
+                            pointLabels: { color: '#cccccc', font: { size: 11 } },
+                            ticks: { color: '#888', backdropColor: 'transparent' }
+                        }
+                    }
+                }
+            });
+
+            // 5. Tilajakauma (Polar Area)
+            charts.statusPolar = new Chart(document.getElementById('chartStatusPolar').getContext('2d'), {
+                type: 'polarArea',
+                data: {
+                    labels: ['Normaali', 'Lämpö > 30 °C', 'Kosteus > 70 %', 'Kaasu > 1500'],
+                    datasets: [{
+                        data: [0, 0, 0, 0],
+                        backgroundColor: [
+                            'rgba(3, 218, 198, 0.65)',
+                            'rgba(187, 134, 252, 0.65)',
+                            'rgba(255, 183, 77, 0.65)',
+                            'rgba(207, 102, 121, 0.75)'
+                        ],
+                        borderColor: '#121212',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#e0e0e0', boxWidth: 12 } } },
+                    scales: {
+                        r: {
+                            grid: { color: '#333' },
+                            ticks: { color: '#888', backdropColor: 'transparent' }
+                        }
+                    }
+                }
+            });
+
+            // 6. Hajontakaavio (Scatter: Lämpötila vs Kosteus)
+            charts.scatter = new Chart(document.getElementById('chartScatter').getContext('2d'), {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: 'Kaasu normaali (< 1500)',
+                            data: [],
+                            backgroundColor: '#03dac6',
+                            pointRadius: 5
+                        },
+                        {
+                            label: 'Kaasuhälytys (> 1500)',
+                            data: [],
+                            backgroundColor: '#cf6679',
+                            pointRadius: 7
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#e0e0e0', boxWidth: 12 } } },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Lämpötila (°C)', color: '#bb86fc' },
+                            ticks: commonTick,
+                            grid: commonGrid
+                        },
+                        y: {
+                            title: { display: true, text: 'Kosteus (%)', color: '#03dac6' },
+                            ticks: commonTick,
+                            grid: commonGrid
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateSingleGauge(chart, value, maxScale, alertThreshold, unitSuffix) {
+            if (!chart) return;
+            const numeric = value !== null && !Number.isNaN(value) ? value : 0;
+            const clamped = Math.max(0, Math.min(numeric, maxScale));
+            const isAlert = numeric > alertThreshold;
+            const activeColor = isAlert ? '#cf6679' : chart.data.datasets[0].backgroundColor[0];
+
+            chart.data.datasets[0].data = [clamped, Math.max(0, maxScale - clamped)];
+            chart.data.datasets[0].backgroundColor = [
+                isAlert ? '#cf6679' : (unitSuffix === '°C' ? '#bb86fc' : (unitSuffix === '%' ? '#03dac6' : '#03dac6')),
+                '#252525'
+            ];
+            chart.options.plugins.gaugeText.valueText = value !== null
+                ? (unitSuffix === 'ADC' ? numeric.toFixed(0) : numeric.toFixed(1)) + ' ' + unitSuffix
+                : '--';
+            chart.options.plugins.gaugeText.color = isAlert ? '#cf6679' : '#ffffff';
+            chart.update();
+        }
+
+        function updateAllCharts(records) {
+            if (!charts.combined) initAllCharts();
+            if (!records || records.length === 0) return;
+
+            const chronological = records.slice().reverse();
+            const parsedSeries = chronological.map(extractRecordMetrics);
+
+            const labels = parsedSeries.map(item =>
+                item.date ? formatShortTime(item.date) : '--'
+            );
+            const temps = parsedSeries.map(item => item.temp);
+            const hums = parsedSeries.map(item => item.hum);
+            const gases = parsedSeries.map(item => item.gas);
+
+            // 1. Yhdistetty moniakselinen
+            charts.combined.data.labels = labels;
+            charts.combined.data.datasets[0].data = temps;
+            charts.combined.data.datasets[1].data = hums;
+            charts.combined.data.datasets[2].data = gases;
+            charts.combined.update();
+
+            // 2. Puolikaari-mittarit (uusin mittaus = parsedSeries[parsedSeries.length - 1])
+            const latest = parsedSeries[parsedSeries.length - 1];
+            updateSingleGauge(charts.gaugeTemp, latest.temp, 50, THRESHOLDS.temp, '°C');
+            updateSingleGauge(charts.gaugeHum, latest.hum, 100, THRESHOLDS.hum, '%');
+            updateSingleGauge(charts.gaugeGas, latest.gas, 4095, THRESHOLDS.gas, 'ADC');
+
+            // 3a. Pelkkä lämpötila
+            charts.tempOnly.data.labels = labels;
+            charts.tempOnly.data.datasets[0].data = temps;
+            charts.tempOnly.update();
+
+            // 3b. Pelkkä kosteus
+            charts.humOnly.data.labels = labels;
+            charts.humOnly.data.datasets[0].data = hums;
+            charts.humOnly.update();
+
+            // 3c. Pelkkä kaasu värikoodattuna
+            charts.gasOnly.data.labels = labels;
+            charts.gasOnly.data.datasets[0].data = gases;
+            charts.gasOnly.data.datasets[0].backgroundColor = gases.map(val => {
+                if (val > THRESHOLDS.gas) return '#cf6679';
+                if (val > 1000) return '#ffb74d';
+                return '#03dac6';
+            });
+            charts.gasOnly.update();
+
+            // 4. Tutkakaavio (% hälytysrajasta)
+            const validTemps = temps.filter(v => v !== null && !Number.isNaN(v));
+            const validHums = hums.filter(v => v !== null && !Number.isNaN(v));
+            const validGases = gases.filter(v => v !== null && !Number.isNaN(v));
+
+            const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+            const max = arr => arr.length ? Math.max(...arr) : 0;
+
+            const pct = (val, limit) => Math.round(((val || 0) / limit) * 100);
+
+            charts.radar.data.datasets[0].data = [
+                pct(latest.temp, THRESHOLDS.temp),
+                pct(latest.hum, THRESHOLDS.hum),
+                pct(latest.gas, THRESHOLDS.gas)
+            ];
+            charts.radar.data.datasets[1].data = [
+                pct(avg(validTemps), THRESHOLDS.temp),
+                pct(avg(validHums), THRESHOLDS.hum),
+                pct(avg(validGases), THRESHOLDS.gas)
+            ];
+            charts.radar.data.datasets[2].data = [
+                pct(max(validTemps), THRESHOLDS.temp),
+                pct(max(validHums), THRESHOLDS.hum),
+                pct(max(validGases), THRESHOLDS.gas)
+            ];
+            charts.radar.update();
+
+            // 5. Tilajakauma (Polar Area)
+            let normalCount = 0;
+            let tempAlertCount = 0;
+            let humAlertCount = 0;
+            let gasAlertCount = 0;
+
+            parsedSeries.forEach(item => {
+                const tOver = (item.temp || 0) > THRESHOLDS.temp;
+                const hOver = (item.hum || 0) > THRESHOLDS.hum;
+                const gOver = (item.gas || 0) > THRESHOLDS.gas;
+
+                if (!tOver && !hOver && !gOver) normalCount++;
+                if (tOver) tempAlertCount++;
+                if (hOver) humAlertCount++;
+                if (gOver) gasAlertCount++;
+            });
+
+            charts.statusPolar.data.datasets[0].data = [
+                normalCount,
+                tempAlertCount,
+                humAlertCount,
+                gasAlertCount
+            ];
+            charts.statusPolar.update();
+
+            // 6. Hajontakaavio (Scatter)
+            const normalPoints = [];
+            const alertPoints = [];
+
+            parsedSeries.forEach(item => {
+                if (item.temp === null || item.hum === null) return;
+                const pt = { x: item.temp, y: item.hum };
+                if ((item.gas || 0) > THRESHOLDS.gas) {
+                    alertPoints.push(pt);
+                } else {
+                    normalPoints.push(pt);
+                }
+            });
+
+            charts.scatter.data.datasets[0].data = normalPoints;
+            charts.scatter.data.datasets[1].data = alertPoints;
+            charts.scatter.update();
+        }
+
+        function processRecords(records) {
+            cachedRecords = records;
+
+            const latest = records[0];
+            const measurementDate = getMeasurementDate(latest);
+            if (measurementDate) {
+                latestMeasurementTime = measurementDate;
+                latestRecordSeenAt = null;
+                latestRecordFingerprint = latest.id || measurementDate.toISOString();
+                document.getElementById('latest-measurement-time').textContent = formatMeasurementDate(measurementDate);
+            } else {
+                latestMeasurementTime = null;
+                const fingerprint = JSON.stringify(latest);
+                if (fingerprint !== latestRecordFingerprint) {
+                    latestRecordFingerprint = fingerprint;
+                    latestRecordSeenAt = Date.now();
+                }
+                document.getElementById('latest-measurement-time').textContent = 'Aikaleimaa ei saatavilla';
+            }
+
+            const metrics = extractRecordMetrics(latest);
+            const temp = metrics.temp !== null ? metrics.temp.toFixed(1) : '--';
+            const hum = metrics.hum !== null ? metrics.hum.toFixed(1) : '--';
+            const gas = metrics.gas !== null ? metrics.gas.toFixed(0) : '0';
+
+            document.getElementById('val-temp').textContent = temp;
+            document.getElementById('val-hum').textContent = hum;
+            document.getElementById('val-gas').textContent = gas;
+
+            // Safety status check
+            const safetyEl = document.getElementById('val-safety');
+            const isGasAlert = parseFloat(gas) > THRESHOLDS.gas;
+            const isTempAlert = parseFloat(temp) > THRESHOLDS.temp;
+            const isHumAlert = parseFloat(hum) > THRESHOLDS.hum;
+
+            if (isGasAlert || isTempAlert || isHumAlert) {
+                safetyEl.textContent = "HÄLYTYS! (Raja ylitetty)";
+                safetyEl.style.color = "#cf6679";
+            } else {
+                safetyEl.textContent = "NORMAALI";
+                safetyEl.style.color = "#03dac6";
+            }
+            updateConnectionFreshness();
+
+            // Update all Chart.js visualizations
+            updateAllCharts(records);
+
+            // Update Logbook Table
+            const tableBody = document.getElementById('log-table-body');
+            tableBody.innerHTML = '';
+
+            const alarmRecords = records.slice().reverse().filter(record => {
+                const m = extractRecordMetrics(record);
+                return (m.temp || 0) > THRESHOLDS.temp ||
+                       (m.hum || 0) > THRESHOLDS.hum ||
+                       (m.gas || 0) > THRESHOLDS.gas;
+            });
+
+            if (alarmRecords.length === 0) {
+                const emptyRow = document.createElement('tr');
+                emptyRow.innerHTML = `<td colspan="5" style="text-align: center; color: #888;">Ei aktiivisia hälytyksiä tai raja-arvojen ylityksiä lokissa.</td>`;
+                tableBody.appendChild(emptyRow);
+            } else {
+                alarmRecords.forEach(record => {
+                    const row = document.createElement('tr');
+                    const m = extractRecordMetrics(record);
+                    const timeStr = m.date ? m.date.toUTCString() : '--';
+                    const f1 = m.temp !== null ? m.temp.toFixed(1) : '--';
+                    const f2 = m.hum !== null ? m.hum.toFixed(1) : '--';
+                    const f3 = m.gas !== null ? m.gas.toFixed(0) : '--';
+
+                    row.innerHTML = `
+                        <td>${timeStr}</td>
+                        <td>${f1} °C</td>
+                        <td>${f2} %</td>
+                        <td>${f3} ADC</td>
+                        <td style="color: #cf6679; font-weight: bold;">Laitteen hälytysraja ylittyi</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+        }
+
+        // Fetch Data from Backend Endpoint
+        async function fetchApiData() {
+            if (!config.apiUrl) {
+                showNotification("Backend API URL puuttuu. Avaa '⚙️ Asetukset & API' ja määritä osoite.", true);
+                return;
+            }
+
+            try {
+                const response = await fetch(config.apiUrl, { cache: 'no-store' });
+                if (!response.ok) throw new Error(`HTTP-virhe: ${response.status}`);
+                
+                const rawData = await response.json();
+                let records = Array.isArray(rawData) ? rawData : (rawData.data || rawData.feeds || rawData.records || []);
+
+                if (!records || records.length === 0) {
+                    latestMeasurementTime = null;
+                    latestRecordFingerprint = null;
+                    latestRecordSeenAt = null;
+                    document.getElementById('latest-measurement-time').textContent = '--';
+                    setInactiveStatus();
+                    showNotification("Backend ei palauttanut tietueita tai muoto on virheellinen.", true);
+                    return;
+                }
+
+                hideNotification();
+                processRecords(records);
+
+            } catch (err) {
+                console.error(err);
+                updateConnectionFreshness();
+                showNotification("Tietojen haku backendistä epäonnistui: " + err.message, true);
+            }
+        }
+
+        // Simuloitu demodata kaikkien kaaviotyyppien testaamiseen
+        function loadDemoData() {
+            const now = Date.now();
+            const demoRecords = [];
+            for (let i = 0; i < 24; i++) {
+                const ts = new Date(now - i * 60 * 1000).toISOString();
+                const isSpike = (i === 4 || i === 15);
+                const temp = isSpike ? 31.8 : +(21.5 + Math.sin(i / 3) * 3.2).toFixed(1);
+                const hum = isSpike ? 73.5 : +(52.0 + Math.cos(i / 4) * 11.0).toFixed(1);
+                const gas = i === 4 ? 1740 : (i === 9 ? 1180 : Math.round(420 + Math.abs(Math.sin(i / 2)) * 310));
+
+                demoRecords.push({
+                    id: 1000 - i,
+                    created_at: ts,
+                    temperature: temp,
+                    humidity: hum,
+                    gas_value: gas
+                });
+            }
+            showNotification("Näytetään simuloitu demodata (24 mittauspistettä). Paina 'Päivitä Tiedot Nyt' palataksesi live-dataan.", false);
+            processRecords(demoRecords);
+        }
+
+        function showNotification(msg, isError = false) {
+            const banner = document.getElementById('notification-banner');
+            banner.style.display = 'block';
+            banner.textContent = msg;
+            if (isError) {
+                banner.style.backgroundColor = '#2c151b';
+                banner.style.borderColor = '#cf6679';
+                banner.style.color = '#ffb4ab';
+            } else {
+                banner.style.backgroundColor = '#152c24';
+                banner.style.borderColor = '#03dac6';
+                banner.style.color = '#03dac6';
+            }
+        }
+
+        function hideNotification() {
+            document.getElementById('notification-banner').style.display = 'none';
+        }
+
+        // Save Settings
+        function saveSettings(e) {
+            e.preventDefault();
+            const apiUrl = document.getElementById('api-url-input').value.trim();
+
+            if (apiUrl) {
+                config.apiUrl = apiUrl;
+                localStorage.setItem('oh3cyt_api_url', apiUrl);
+                closeSettingsModal();
+                showNotification("Asetukset tallennetut paikallisesti! Haetaan tietoja...", false);
+                fetchApiData();
+                switchTab('koti');
+            }
+        }
+
+        // Initial fetch on page load
+        window.onload = function() {
+            if (!config.apiUrl) {
+                openSettingsModal();
+                showNotification("Määritä Backend API URL aloittaaksesi reaaliaikaisen seurannan.", true);
+            } else {
+                fetchApiData();
+                setInterval(fetchApiData, config.refreshInterval);
+                setInterval(updateConnectionFreshness, 10000);
+            }
+        }
+    </script>
+</body>
+</html>
